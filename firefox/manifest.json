@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Google Önbellek Önizleme",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Silinen sayfaların ve X gönderilerinin Google önizleme önbelleğindeki kaydını gösterir; X'in Keşfet'e yönlendirmesini engeller. bilgehnbilge tarafından oluşturuldu.",
   "author": "bilgehnbilge",
   "browser_specific_settings": {

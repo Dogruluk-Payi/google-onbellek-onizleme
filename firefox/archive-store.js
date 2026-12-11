@@ -150,6 +150,19 @@ var XArchive = (function () {
     return o[REC + id] || null;
   }
 
+  /** Listede gösterilecek küçük resimler: saklanan görsel, yoksa Google linki. {id: src} */
+  async function thumbnails(ids) {
+    const want = (ids || []).slice(0, 500);
+    if (!want.length) return {};
+    const o = await browser.storage.local.get(want.map((i) => REC + i));
+    const out = {};
+    for (const id of want) {
+      const rec = o[REC + id];
+      if (rec) out[id] = rec.thumbnailData || (rec.data && rec.data.thumbnail) || null;
+    }
+    return out;
+  }
+
   async function list() {
     const idx = await getIndex();
     return Object.entries(idx)
@@ -182,5 +195,5 @@ var XArchive = (function () {
     }, extra || {});
   }
 
-  return { keysFor, sha256Hex, stableStringify, save, importRecord, findLatest, get, list, remove, exportAll, asResult };
+  return { keysFor, sha256Hex, stableStringify, save, importRecord, findLatest, get, thumbnails, list, remove, exportAll, asResult };
 })();

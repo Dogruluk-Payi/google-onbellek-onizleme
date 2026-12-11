@@ -56,10 +56,33 @@ async function toggleDetail(item, box, button) {
   button.textContent = 'Gizle';
 }
 
+const thumbBoxes = new Map();
+let thumbCache = {};
+
+/** Listedeki kayıtların küçük resimlerini tek seferde yükler. */
+async function fillThumbnails() {
+  const missing = [...thumbBoxes.keys()].filter((id) => !(id in thumbCache));
+  if (missing.length) {
+    const res = await send({ type: 'archiveThumbs', ids: missing });
+    Object.assign(thumbCache, (res && res.ok && res.thumbs) || {});
+  }
+  for (const [id, box] of thumbBoxes) {
+    const src = thumbCache[id];
+    if (!src || box.firstChild) continue;
+    const img = document.createElement('img');
+    img.src = src;
+    img.alt = '';
+    img.referrerPolicy = 'no-referrer';
+    img.onerror = () => box.remove();
+    box.appendChild(img);
+  }
+}
+
 function renderList() {
   const q = $('q').value.trim().toLocaleLowerCase('tr');
   const list = $('list');
   list.textContent = '';
+  thumbBoxes.clear();
   const shown = items.filter((it) => !q ||
     [it.title, it.description, it.queried].some((s) => (s || '').toLocaleLowerCase('tr').includes(q)));
 
@@ -91,6 +114,8 @@ function renderList() {
     meta.append(a, ' · kaydedildi: ' + XCache.formatTR(new Date(it.savedAt)));
     main.appendChild(meta);
 
+    const thumb = el('div', 'item-thumb');
+    thumbBoxes.set(it.id, thumb);
     const actions = el('div', 'item-actions');
     const detail = el('div', 'detail');
     const showBtn = btn('Göster', () => toggleDetail(it, detail, showBtn));
@@ -107,13 +132,15 @@ function renderList() {
       await load();
     }, 'danger');
     actions.append(showBtn, delBtn);
-    head.append(main, actions);
+    head.append(thumb, main, actions);
     card.append(head, detail);
     list.appendChild(card);
   }
+  fillThumbnails();
 }
 
 async function load() {
+  thumbCache = {};
   const res = await send({ type: 'archiveList' });
   items = (res && res.ok && res.items) || [];
   renderList();

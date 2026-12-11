@@ -194,6 +194,7 @@ async function archiveAction(msg) {
     switch (msg.type) {
       case 'archiveSave': return await XArchive.save(msg.result, msg.input);
       case 'archiveList': return { ok: true, items: await XArchive.list() };
+      case 'archiveThumbs': return { ok: true, thumbs: await XArchive.thumbnails(msg.ids) };
       case 'archiveGet': {
         const rec = await XArchive.get(msg.id);
         return rec ? { ok: true, result: XArchive.asResult(rec) } : { ok: false, error: 'Kayıt bulunamadı.' };

@@ -18,6 +18,9 @@
     .item{background:#fff;border:1px solid #e1e8ed;border-radius:14px;padding:12px 14px;margin-bottom:10px}
     .item-head{display:flex;gap:12px;align-items:flex-start}
     .item-main{flex:1;min-width:0}
+    .item-thumb{flex-shrink:0;width:64px}
+    .item-thumb:empty{display:none}
+    .item-thumb img{width:64px;height:96px;object-fit:cover;border-radius:10px;border:1px solid #e1e8ed;display:block}
     .item-title{font-weight:700;overflow-wrap:anywhere}
     .item-desc{color:#334;font-size:13px;margin-top:2px;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
     .item-meta{color:#536471;font-size:12px;margin-top:6px;overflow-wrap:anywhere}
@@ -36,6 +39,7 @@
       .bar input,.btn{background:#15202b;color:#e7e9ea;border-color:#38444d}
       .btn:hover{background:#1e2732}
       .import-status,.tag{background:#1e2150;color:#c3c8ff}
+      .item-thumb img{border-color:#38444d}
     }
   </style>
 </head>
