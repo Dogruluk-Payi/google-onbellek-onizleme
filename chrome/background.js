@@ -1,6 +1,6 @@
 /* Chrome (Manifest V3) hizmet çalışanı: Google önbelleği sorgusu, indirme ve yönlendirme koruması. */
 'use strict';
-importScripts('shim.js', 'card.js');
+importScripts('shim.js', 'card.js', 'archive-store.js');
 
 const linkDetailsUrl = (docId, link) =>
   `https://docs.google.com/document/d/${encodeURIComponent(docId)}/linkdetails?linkurl=${encodeURIComponent(link)}`;
@@ -137,12 +137,52 @@ chrome.webNavigation.onCommitted.addListener((d) => {
   }
 });
 
+/** Google'a sorar; Google'da kayıt yoksa ya da Google'a ulaşılamazsa yerel arşive bakar. */
+async function lookupWithArchive(input) {
+  const g = await lookup(input);
+  let hit = null;
+  try { hit = await XArchive.findLatest(input); } catch (_) { /* yok say */ }
+  if (g.status === 'found') {
+    if (hit) g.archivedAt = hit.savedAt;
+    return g;
+  }
+  if (hit) {
+    const rec = await XArchive.get(hit.id);
+    if (rec) {
+      return XArchive.asResult(rec, {
+        googleNote: g.status === 'empty' ? 'Google\'da artık kayıt yok' : 'Google\'a şu an ulaşılamadı'
+      });
+    }
+  }
+  return g;
+}
+
+/** Arşiv işlemleri: hata olursa {ok:false, error} döner (iki tarayıcıda da aynı biçim). */
+async function archiveAction(msg) {
+  try {
+    switch (msg.type) {
+      case 'archiveSave': return await XArchive.save(msg.result, msg.input);
+      case 'archiveList': return { ok: true, items: await XArchive.list() };
+      case 'archiveGet': {
+        const rec = await XArchive.get(msg.id);
+        return rec ? { ok: true, result: XArchive.asResult(rec) } : { ok: false, error: 'Kayıt bulunamadı.' };
+      }
+      case 'archiveDelete': return await XArchive.remove(msg.id);
+      case 'archiveExport': return { ok: true, records: await XArchive.exportAll() };
+      default: return { ok: false, error: 'Bilinmeyen işlem.' };
+    }
+  } catch (e) {
+    return { ok: false, error: String((e && e.message) || e) };
+  }
+}
+
 // ---- Mesajlar (Chrome'da yanıt sendResponse ile döner) ----
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!msg || typeof msg !== 'object') return false;
   let work = null;
-  if (msg.type === 'lookup') work = lookup(msg.url);
+  if (msg.type === 'lookup') work = lookupWithArchive(msg.url);
   else if (msg.type === 'download') work = download(msg.filename, msg.content);
+  else if (typeof msg.type === 'string' && msg.type.startsWith('archive')) work = archiveAction(msg);
   else if (msg.type === 'missing' && sender.tab) work = armRedirectGuard(sender.tab.id, msg.url).then(() => true);
   else if (msg.type === 'clear' && sender.tab) work = disarmRedirectGuard(sender.tab.id).then(() => true);
   if (!work) return false;

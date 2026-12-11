@@ -53,6 +53,7 @@
         btn.textContent = 'Kopyalandı ✓';
         setTimeout(() => { btn.textContent = 'Metni kopyala'; }, 1500);
       }),
+      onSave: XCache.saveHandler(location.href),
       onDownload: (result) => browser.runtime.sendMessage({
         type: 'download',
         filename: XCache.exportFilename(result),

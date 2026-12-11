@@ -11,7 +11,8 @@ Silinen ya da değiştirilen web sayfalarının ve **X (Twitter)** gönderilerin
 - **Herhangi bir sayfa için genel mod:** Araç çubuğu penceresine bir link yapıştırılır. Eklenti birebir adresi ve yaygın varyantlarını (takip parametresiz, `https`, `www`'lu/`www`'suz, sondaki `/`) sırayla dener.
 - **Canlılık testi:** Kayıt bulunduğunda sayfanın hâlâ yayında olup olmadığını kontrol eder. Böylece gördüğünüzün önbellekteki bir kalıntı mı, güncel önizleme mi olduğu anlaşılır.
 - **Gönderi zamanı:** X gönderilerinde, ID'nin içindeki Snowflake zaman damgasından gönderi zamanı hesaplanır.
-- **Dışa aktarma:** Metni kopyalama ve kaydı (ham Google yanıtı dahil) JSON olarak indirme.
+- **Yerel arşiv:** Kullanıcı isterse karttaki **Arşive kaydet** düğmesiyle kaydı tarayıcıda saklar. Saklanan kayıtta metin, Google'ın ham yanıtı, küçük resmin kendisi ve bir SHA-256 parmak izi bulunur. Google'da kayıt kalmadığında ya da Google'a ulaşılamadığında arşivdeki kopya **"Kaynak: yerel arşiv"** etiketiyle gösterilir.
+- **Dışa aktarma:** Metni kopyalama, tek bir kaydı ya da tüm arşivi JSON olarak indirme.
 
 ## Kurulum
 
@@ -50,6 +51,8 @@ Sayfa silindikten sonra da Google önbelleği yenileyene kadar bu kayıt durur. 
 
 **Canlılık testi:** Kayıt bulunduğunda link, önbellekte olamayacak bir parametreyle (`?_xc=<rastgele>`) bir kez daha sorgulanır. Google sayfayı o an çekebiliyorsa sayfa yayındadır; çekemiyorsa gösterilen kayıt önbellekten gelmektedir.
 
+**Yerel arşiv:** Kayıtlar tarayıcının eklenti deposunda (`storage.local`) tutulur ve araç çubuğu penceresindeki **Yerel arşiv** bağlantısından açılan sayfada listelenir; buradan aranabilir, görüntülenebilir, silinebilir ve topluca dışa aktarılabilir. Aynı içerik ikinci kez kaydedilmez. Bir link sorgulandığında önce Google'a bakılır; Google'da kayıt yoksa ya da Google'a ulaşılamazsa arşivdeki en yeni kayıt gösterilir. X gönderileri arşivde gönderi ID'siyle eşleşir, diğer sayfalar adres varyantlarıyla. Parmak izi; sorgulanan adres, Google'ın ham yanıtı, sorgu zamanı ve küçük resim verisinden hesaplanır ve kaydın sonradan değiştirilmediğini doğrulamaya yarar.
+
 **Gönderi zamanı:** X gönderi ID'si bir Snowflake'tir: `(id >> 22) + 1288834974657` gönderinin oluşturulduğu Unix milisaniyesini verir.
 
 ## Bilinen sınırlar
@@ -59,12 +62,13 @@ Sayfa silindikten sonra da Google önbelleği yenileyene kadar bu kayıt durur. 
 - **Sayfanın tamamı değil, yalnızca önizleme etiketleri saklanır.** Haber sitelerinde açıklama genelde kısa bir özettir.
 - **Kaydın ne zaman çekildiği bilinmez.** Önizleme, içeriğin bir noktada var olduğunu gösterir, hangi tarihte var olduğunu göstermez.
 - **Canlılık testi yaklaşıktır.** Bilinmeyen parametreye hata veren ya da silinen içerik için "200 OK" dönen (soft 404) sitelerde yanılabilir.
+- **Yerel arşiv yalnızca o tarayıcıdadır.** Eklenti kaldırılırsa ya da tarayıcı verisi silinirse kayıtlar kaybolur; düzenli dışa aktarın. Arşiv kendi ürettiğiniz bir kayıttır; parmak izi bütünlüğü gösterir, bağımsız bir tanıklık yerine geçmez.
 - **`linkdetails`, Google'ın belgelenmemiş iç uç noktasıdır.** Haber verilmeden değişebilir.
 - **X sayfa içi yönlendirme engellendiğinde arka planda Keşfet içeriğini gösterebilir.** Adres ve kart yerinde kalır.
 
 ## Gizlilik
 
-Eklenti, sorgulanan linki yalnızca Google'a (`docs.google.com`) gönderir. Başka bir sunucuya veri gönderilmez, ayarlar dışında hiçbir şey kaydedilmez.
+Eklenti, sorgulanan linki yalnızca Google'a (`docs.google.com`) gönderir; arşive kaydederken küçük resmi Google'ın görsel sunucusundan (`gstatic.com`) indirir. Başka bir sunucuya veri gönderilmez. Ayarlar ve kullanıcının kendi kaydettiği arşiv kayıtları dışında hiçbir şey saklanmaz.
 
 ## Dosyalar
 
@@ -73,10 +77,12 @@ Eklenti, sorgulanan linki yalnızca Google'a (`docs.google.com`) gönderir. Baş
 | `*/card.js` | Ortak yardımcılar: link çözümleme, varyantlar, Snowflake zamanı, Google yanıtını ayrıştırma, kart çizimi |
 | `*/content.js` | X sayfası: "gönderi yok" algılama, otomatik sorgu, kart paneli |
 | `*/viewer.html`, `*/viewer.js` | Araç çubuğu penceresi ve yönlendirme sonrası görüntüleyici; ayarlar |
+| `*/archive.html`, `*/archive.js` | Yerel arşiv sayfası: listeleme, arama, görüntüleme, silme, dışa aktarma |
+| `*/archive-store.js` | Arşiv deposu: kaydetme, eşleştirme, SHA-256, küçük resmi veri olarak saklama |
 | `firefox/background.js` | Google sorgusu, indirme, `webRequest` ile başlık düzenleme ve tam sayfa yönlendirme koruması (MV2) |
 | `chrome/background.js` | Aynı işlevler: hizmet çalışanı, `declarativeNetRequest` ve `webNavigation` ile (MV3) |
 | `chrome/main-world.js` | Chrome: sayfa bağlamında `history` API'sini sararak Keşfet yönlendirmesini engeller |
-| `chrome/shim.js` | `browser.*` adlarını `chrome.*`'a bağlar |
+| `*/shim.js` | Chrome'da `browser.*` adlarını `chrome.*`'a bağlar (Firefox'ta etkisizdir) |
 
 ---
 

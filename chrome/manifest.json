@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Google Önbellek Önizleme",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Silinen sayfaların ve X gönderilerinin Google önizleme önbelleğindeki kaydını gösterir; X'in Keşfet'e yönlendirmesini engeller.",
   "author": "bilgehnbilge",
   "minimum_chrome_version": "111",
@@ -13,6 +13,7 @@
   },
   "permissions": [
     "storage",
+    "unlimitedStorage",
     "activeTab",
     "downloads",
     "webNavigation",
@@ -20,6 +21,7 @@
   ],
   "host_permissions": [
     "https://docs.google.com/*",
+    "https://*.gstatic.com/*",
     "*://x.com/*",
     "*://www.x.com/*",
     "*://mobile.x.com/*",
@@ -40,7 +42,9 @@
         "https://www.twitter.com/*",
         "https://mobile.twitter.com/*"
       ],
-      "js": ["main-world.js"],
+      "js": [
+        "main-world.js"
+      ],
       "run_at": "document_start",
       "world": "MAIN"
     },
@@ -53,7 +57,11 @@
         "https://www.twitter.com/*",
         "https://mobile.twitter.com/*"
       ],
-      "js": ["shim.js", "card.js", "content.js"],
+      "js": [
+        "shim.js",
+        "card.js",
+        "content.js"
+      ],
       "run_at": "document_start"
     }
   ],
@@ -67,7 +75,9 @@
   },
   "web_accessible_resources": [
     {
-      "resources": ["viewer.html"],
+      "resources": [
+        "viewer.html"
+      ],
       "matches": [
         "*://x.com/*",
         "*://www.x.com/*",

@@ -152,6 +152,10 @@ var XCache = (function () {
     gone: 'Sayfaya şu an Google üzerinden ulaşılamıyor; bu kayıt Google\'ın önbelleğinden geliyor.',
     live: 'Sayfa şu an hâlâ yayında görünüyor; bu önizleme sayfanın güncel hali olabilir.'
   };
+  const LIVE_SHORT = {
+    gone: 'Sayfa Google üzerinden erişilemiyordu (önbellek kaydı)',
+    live: 'Sayfa hâlâ yayındaydı'
+  };
 
   function buildExport(result) {
     const p = parseStatusUrl(result.queried);
@@ -167,7 +171,39 @@ var XCache = (function () {
       olusturan: 'Google Önbellek Önizleme (bilgehnbilge tarafından oluşturuldu)'
     };
     if (p) out.gonderi_zamani_snowflake = d ? { utc: d.toISOString(), tsi: formatTR(d) } : null;
+    if (result.savedAt) {
+      out.kaynak = result.source === 'archive' ? 'yerel arşiv' : 'Google önbelleği';
+      out.arsive_kaydedilme_utc = result.savedAt;
+      out.sha256 = result.sha256 || null;
+      out.kucuk_resim_verisi = result.thumbnailData || null;
+    }
     return out;
+  }
+
+  /** Bir arşiv kaydını (archive-store.js biçimi) dışa aktarma nesnesine çevirir. */
+  function buildArchiveExport(rec) {
+    return buildExport({
+      source: 'archive', queried: rec.queried, fetchedAt: rec.fetchedAt, live: rec.live, tried: rec.tried,
+      data: rec.data, raw: rec.raw, savedAt: rec.savedAt, sha256: rec.sha256, thumbnailData: rec.thumbnailData
+    });
+  }
+
+  /** "Arşive kaydet" düğmesinin davranışı: arka plana gönderir, düğmenin yazısını günceller. */
+  function saveHandler(inputUrl) {
+    return async (result, btn) => {
+      btn.disabled = true;
+      btn.textContent = 'Kaydediliyor…';
+      try {
+        const res = await browser.runtime.sendMessage({ type: 'archiveSave', result, input: inputUrl });
+        if (!res || !res.ok) throw new Error((res && res.error) || 'bilinmeyen hata');
+        btn.textContent = res.duplicate ? 'Zaten arşivde ✓' : 'Arşive kaydedildi ✓';
+        btn.title = res.duplicate ? 'Aynı içerik daha önce kaydedilmiş.' : 'SHA-256: ' + res.sha256;
+      } catch (e) {
+        btn.disabled = false;
+        btn.textContent = 'Kaydedilemedi, tekrar dene';
+        btn.title = String((e && e.message) || e);
+      }
+    };
   }
 
   function exportFilename(result) {
@@ -200,7 +236,7 @@ var XCache = (function () {
   /**
    * container içine kartı çizer.
    * state: {status: 'loading'|'found'|'empty'|'error', url, result, message, blocked}
-   * actions: {onClose, onRetry, onCopy(text), onDownload(result)}
+   * actions: {onClose, onRetry, onCopy(text, btn), onDownload(result), onSave(result, btn)}
    */
   function render(container, state, actions) {
     const doc = container.ownerDocument;
@@ -210,9 +246,11 @@ var XCache = (function () {
 
     const p = parseStatusUrl(state.url || (state.result && state.result.queried));
     const date = p && snowflakeDate(p.id);
+    const fromArchive = state.status === 'found' && state.result && state.result.source === 'archive';
 
     const head = el(doc, 'div', 'xc-head');
-    head.appendChild(el(doc, 'span', 'xc-badge', 'Google önbelleği'));
+    head.appendChild(el(doc, 'span', 'xc-badge' + (fromArchive ? ' xc-badge-archive' : ''),
+      fromArchive ? 'Yerel arşiv' : 'Google önbelleği'));
     head.appendChild(el(doc, 'span', 'xc-headtitle', p ? 'Gönderi önizlemesi' : 'Sayfa önizlemesi'));
     if (actions.onClose) head.appendChild(button(doc, '✕', actions.onClose, 'xc-close'));
     card.appendChild(head);
@@ -246,7 +284,11 @@ var XCache = (function () {
     } else if (state.status === 'found') {
       const r = state.result;
       const d = r.data;
-      if (r.live && LIVE_TEXT[r.live]) {
+      if (fromArchive) {
+        card.appendChild(el(doc, 'div', 'xc-note xc-archive',
+          'Kaynak: yerel arşiv · ' + formatTR(new Date(r.savedAt)) + ' tarihinde kaydedildi' +
+          (r.googleNote ? '. ' + r.googleNote + '.' : '.')));
+      } else if (r.live && LIVE_TEXT[r.live]) {
         card.appendChild(el(doc, 'div', 'xc-note xc-live-' + r.live, LIVE_TEXT[r.live]));
       }
       if (p) {
@@ -261,15 +303,17 @@ var XCache = (function () {
         if (d.description) card.appendChild(el(doc, 'div', 'xc-text', d.description));
       }
 
-      if (d.thumbnail) {
+      const imgSrc = (fromArchive && r.thumbnailData) || d.thumbnail;
+      if (imgSrc) {
         const fig = el(doc, 'figure', 'xc-fig');
         const img = doc.createElement('img');
-        img.src = d.thumbnail;
+        img.src = imgSrc;
         img.alt = 'Google küçük resmi';
         img.referrerPolicy = 'no-referrer';
         fig.appendChild(img);
         const dims = d.originalWidth && d.originalHeight ? ` · orijinal ${d.originalWidth}×${d.originalHeight}` : '';
-        fig.appendChild(el(doc, 'figcaption', null, 'Google\'ın küçültülmüş kopyası' + dims));
+        const what = fromArchive && r.thumbnailData ? 'Arşivde saklanan kopya' : 'Google\'ın küçültülmüş kopyası';
+        fig.appendChild(el(doc, 'figcaption', null, what + dims));
         card.appendChild(fig);
       }
 
@@ -289,12 +333,22 @@ var XCache = (function () {
       };
       addRow('Gönderi zamanı (ID)', date ? formatTR(date) : null);
       addRow('Önbellek kaydı', r.queried, r.queried);
-      addRow('Sorgulama zamanı', formatTR(new Date(r.fetchedAt)));
+      addRow(fromArchive ? 'Google sorgu zamanı' : 'Sorgulama zamanı', formatTR(new Date(r.fetchedAt)));
+      if (fromArchive) {
+        addRow('Arşive kaydedilme', formatTR(new Date(r.savedAt)));
+        if (r.live && LIVE_SHORT[r.live]) addRow('Kaydedilirken', LIVE_SHORT[r.live]);
+        addRow('Parmak izi (SHA-256)', r.sha256);
+      } else if (r.archivedAt) {
+        addRow('Yerel arşiv', 'Bu sayfanın arşivde bir kaydı var (' + formatTR(new Date(r.archivedAt)) + ')');
+      }
       if (p && d.title && d.description && d.title.indexOf(d.description.slice(0, 40)) === -1) addRow('Başlık', d.title);
       if (r.tried && r.tried.length > 1) addRow('Denenen adres', String(r.tried.length));
       card.appendChild(dl);
 
       const row = el(doc, 'div', 'xc-actions');
+      if (actions.onSave && !fromArchive) {
+        row.appendChild(button(doc, 'Arşive kaydet', (ev) => actions.onSave(r, ev.currentTarget), 'xc-btn-primary'));
+      }
       if (actions.onCopy) row.appendChild(button(doc, 'Metni kopyala', (ev) => actions.onCopy(d.description || d.title, ev.currentTarget)));
       if (actions.onDownload) row.appendChild(button(doc, 'JSON indir', () => actions.onDownload(r)));
       if (d.thumbnail) {
@@ -324,6 +378,11 @@ var XCache = (function () {
     .xc-msg{padding:8px 0}
     .xc-error{color:#b3261e}
     .xc-live-gone{background:#e6f4ea;color:#0d5c2e}
+    .xc-archive{background:#eef0ff;color:#2d3a8c}
+    .xc-badge-archive{background:#5b5bd6}
+    .xc-btn.xc-btn-primary{background:#1d9bf0;border-color:#1d9bf0;color:#fff}
+    .xc-btn.xc-btn-primary:hover{background:#1a8cd8}
+    .xc-btn:disabled{opacity:.75;cursor:default}
     .xc-site{font-size:12.5px;color:#536471;margin-bottom:2px}
     .xc-title{font-weight:700;font-size:16px;margin-bottom:6px;word-wrap:break-word}
     .xc-tried{font-size:12.5px;color:#536471;margin:4px 0 8px}
@@ -347,6 +406,7 @@ var XCache = (function () {
       .xc-card{background:#15202b;color:#e7e9ea;border-color:#38444d}
       .xc-note{background:#3a2a0f;color:#ffd79a}
       .xc-live-gone{background:#0f2e1c;color:#9be0b4}
+      .xc-archive{background:#1e2150;color:#c3c8ff}
       .xc-meta dt,.xc-fig figcaption,.xc-sub,.xc-site,.xc-tried{color:#8b98a5}
       .xc-fig img{border-color:#38444d}
       .xc-btn{background:#15202b;color:#e7e9ea;border-color:#38444d}
@@ -356,7 +416,7 @@ var XCache = (function () {
 
   const api = {
     DEFAULT_DOC_ID, CSS, parseStatusUrl, normalizeInput, candidateUrls, cacheBusterUrl, snowflakeDate, formatTR,
-    parseLinkDetails, authorFromTitle, buildExport, exportFilename, render
+    parseLinkDetails, authorFromTitle, buildExport, buildArchiveExport, exportFilename, saveHandler, render
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   return api;

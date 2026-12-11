@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Google Önbellek Önizleme",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Silinen sayfaların ve X gönderilerinin Google önizleme önbelleğindeki kaydını gösterir; X'in Keşfet'e yönlendirmesini engeller. bilgehnbilge tarafından oluşturuldu.",
   "author": "bilgehnbilge",
   "browser_specific_settings": {
@@ -21,11 +21,13 @@
   },
   "permissions": [
     "storage",
+    "unlimitedStorage",
     "tabs",
     "downloads",
     "clipboardWrite",
     "webRequest",
     "webRequestBlocking",
+    "https://*.gstatic.com/*",
     "https://docs.google.com/*",
     "*://x.com/*",
     "*://www.x.com/*",
@@ -36,7 +38,9 @@
   ],
   "background": {
     "scripts": [
+      "shim.js",
       "card.js",
+      "archive-store.js",
       "background.js"
     ]
   },
@@ -51,6 +55,7 @@
         "https://mobile.twitter.com/*"
       ],
       "js": [
+        "shim.js",
         "card.js",
         "content.js"
       ],

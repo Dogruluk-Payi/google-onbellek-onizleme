@@ -70,13 +70,53 @@ async function download(filename, content) {
   return true;
 }
 
+/** Google'a sorar; Google'da kayıt yoksa ya da Google'a ulaşılamazsa yerel arşive bakar. */
+async function lookupWithArchive(input) {
+  const g = await lookup(input);
+  let hit = null;
+  try { hit = await XArchive.findLatest(input); } catch (_) { /* yok say */ }
+  if (g.status === 'found') {
+    if (hit) g.archivedAt = hit.savedAt;
+    return g;
+  }
+  if (hit) {
+    const rec = await XArchive.get(hit.id);
+    if (rec) {
+      return XArchive.asResult(rec, {
+        googleNote: g.status === 'empty' ? 'Google\'da artık kayıt yok' : 'Google\'a şu an ulaşılamadı'
+      });
+    }
+  }
+  return g;
+}
+
+/** Arşiv işlemleri: hata olursa {ok:false, error} döner (iki tarayıcıda da aynı biçim). */
+async function archiveAction(msg) {
+  try {
+    switch (msg.type) {
+      case 'archiveSave': return await XArchive.save(msg.result, msg.input);
+      case 'archiveList': return { ok: true, items: await XArchive.list() };
+      case 'archiveGet': {
+        const rec = await XArchive.get(msg.id);
+        return rec ? { ok: true, result: XArchive.asResult(rec) } : { ok: false, error: 'Kayıt bulunamadı.' };
+      }
+      case 'archiveDelete': return await XArchive.remove(msg.id);
+      case 'archiveExport': return { ok: true, records: await XArchive.exportAll() };
+      default: return { ok: false, error: 'Bilinmeyen işlem.' };
+    }
+  } catch (e) {
+    return { ok: false, error: String((e && e.message) || e) };
+  }
+}
+
 // İçerik betiğinin "gönderi yok" dediği sekmeler: tabId -> {url, at}
 const missingTabs = new Map();
 
 browser.runtime.onMessage.addListener((msg, sender) => {
   if (!msg || typeof msg !== 'object') return undefined;
-  if (msg.type === 'lookup') return lookup(msg.url);
+  if (msg.type === 'lookup') return lookupWithArchive(msg.url);
   if (msg.type === 'download') return download(msg.filename, msg.content);
+  if (typeof msg.type === 'string' && msg.type.startsWith('archive')) return archiveAction(msg);
   if (msg.type === 'missing' && sender.tab) {
     missingTabs.set(sender.tab.id, { url: msg.url, at: Date.now() });
     return Promise.resolve(true);

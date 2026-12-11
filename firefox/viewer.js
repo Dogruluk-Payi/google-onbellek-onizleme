@@ -18,6 +18,7 @@ function show(state) {
       btn.textContent = 'Kopyalandı ✓';
       setTimeout(() => { btn.textContent = 'Metni kopyala'; }, 1500);
     }),
+    onSave: XCache.saveHandler(state.url),
     onDownload: (result) => browser.runtime.sendMessage({
       type: 'download',
       filename: XCache.exportFilename(result),
