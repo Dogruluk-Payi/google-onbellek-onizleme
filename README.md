@@ -27,6 +27,13 @@ Silinen ya da değiştirilen web sayfalarının ve **X (Twitter)** gönderilerin
 
 **Gereksinim:** Tarayıcıda bir Google hesabıyla giriş yapılmış olmalı.
 
+### İlk kurulum
+Eklenti yüklendiğinde bir kurulum sayfası açılır. Google önizleme kayıtlarını yalnızca bir Google Docs belgesi üzerinden okuttuğu için, erişiminiz olan bir belgenin linkini bir kez girmeniz gerekir:
+1. Yeni bir boş belge açın ([docs.new](https://docs.new)) ya da erişiminiz olan herhangi bir belgeyi kullanın.
+2. Belgenin linkini kurulum sayfasına yapıştırıp **Doğrula ve kaydet**'e basın.
+
+Eklenti belgeye hiçbir şey yazmaz; belge boş kalabilir ve kimseyle paylaşılması gerekmez. Belge kimliği yalnızca tarayıcıda saklanır. Kurulum sayfasına daha sonra araç çubuğu penceresindeki **Ayarlar** bağlantısından dönülebilir. Kurulum yapılmadan da yerel arşivdeki kayıtlar görüntülenebilir.
+
 ## Nasıl çalışır?
 
 Google Docs'a bir link yapıştırıldığında Google o sayfayı kendi sunucusundan bir kez çeker. Sayfanın önizleme etiketlerini (`og:title`, `og:description`, `og:image`) **linke bağlı olarak** önbelleğinde saklar. Docs bu kaydı şu uç noktadan okur:
@@ -47,7 +54,7 @@ Yanıt `)]}'` önekiyle başlayan bir JSON dizisidir:
 | 6 | Google yönlendirme linki |
 | 8 | Sitenin kendi önizleme görseli (X'te `jf.x.com/images/media-preview/<id>`) |
 
-Sayfa silindikten sonra da Google önbelleği yenileyene kadar bu kayıt durur. Eklenti, giriş yapılmış Google oturumuyla bu uç noktayı sorgular. Sorgu için Google oturumunda erişim olan herhangi bir Docs belgesi yeterlidir; linkin belgede olması gerekmez. Belge ID'si eklentinin **Ayarlar** bölümünden değiştirilebilir.
+Sayfa silindikten sonra da Google önbelleği yenileyene kadar bu kayıt durur. Eklenti, giriş yapılmış Google oturumuyla bu uç noktayı sorgular. Sorgu için Google oturumunda erişim olan herhangi bir Docs belgesi yeterlidir; linkin belgede olması gerekmez. Hangi belgenin kullanılacağını kullanıcı kurulumda seçer (aşağıya bakın).
 
 **Canlılık testi:** Kayıt bulunduğunda link, önbellekte olamayacak bir parametreyle (`?_xc=<rastgele>`) bir kez daha sorgulanır. Google sayfayı o an çekebiliyorsa sayfa yayındadır; çekemiyorsa gösterilen kayıt önbellekten gelmektedir.
 
@@ -76,7 +83,8 @@ Eklenti, sorgulanan linki yalnızca Google'a (`docs.google.com`) gönderir; arş
 |---|---|
 | `*/card.js` | Ortak yardımcılar: link çözümleme, varyantlar, Snowflake zamanı, Google yanıtını ayrıştırma, kart çizimi |
 | `*/content.js` | X sayfası: "gönderi yok" algılama, otomatik sorgu, kart paneli |
-| `*/viewer.html`, `*/viewer.js` | Araç çubuğu penceresi ve yönlendirme sonrası görüntüleyici; ayarlar |
+| `*/viewer.html`, `*/viewer.js` | Araç çubuğu penceresi ve yönlendirme sonrası görüntüleyici |
+| `*/setup.html`, `*/setup.js` | İlk kurulum ve ayarlar: belge seçimi ve doğrulaması |
 | `*/archive.html`, `*/archive.js` | Yerel arşiv sayfası: listeleme, arama, görüntüleme, silme, dışa aktarma |
 | `*/archive-store.js` | Arşiv deposu: kaydetme, eşleştirme, SHA-256, küçük resmi veri olarak saklama |
 | `firefox/background.js` | Google sorgusu, indirme, `webRequest` ile başlık düzenleme ve tam sayfa yönlendirme koruması (MV2) |

@@ -10,9 +10,38 @@ const REDIRECT_RULE_BASE = 1000;
 const REDIRECT_TARGET_RE = '^https?://(?:www\\.|mobile\\.)?(?:x|twitter)\\.com/(?:explore|home)(?:[/?#]|$)';
 
 async function getDocId() {
-  const { docId } = await chrome.storage.local.get({ docId: XCache.DEFAULT_DOC_ID });
-  return (docId || XCache.DEFAULT_DOC_ID).trim();
+  const { docId } = await chrome.storage.local.get({ docId: '' });
+  return XCache.extractDocId(docId);
 }
+
+const NODOC = {
+  status: 'error', code: 'nodoc',
+  message: 'Kurulum gerekli: Google önbelleğini sorgulamak için ayarlardan erişebildiğiniz bir Google Docs belgesi seçin.'
+};
+
+/** Belgenin sorgu için kullanılabilir olup olmadığını dener (Google'dan geçerli bir yanıt geliyor mu). */
+async function checkDoc(value) {
+  const docId = XCache.extractDocId(value);
+  if (!docId) return { ok: false, error: 'Bu bir Google Docs belge linki ya da kimliği gibi görünmüyor.' };
+  try {
+    await syncHeaderRule(docId);
+    const { resp, parsed } = await queryGoogle(docId, 'https://www.google.com/');
+    if (parsed.kind === 'invalid') {
+      return { ok: false, error: `Belgeye erişilemedi (HTTP ${resp.status}). Chrome'da bu belgeyi açabilen Google hesabıyla giriş yapmış olun.` };
+    }
+    return { ok: true, docId };
+  } catch (e) {
+    return { ok: false, error: 'Google\'a bağlanılamadı: ' + e.message };
+  }
+}
+
+function openSetup() {
+  return chrome.tabs.create({ url: chrome.runtime.getURL('setup.html') }).then(() => true);
+}
+
+chrome.runtime.onInstalled.addListener((details) => {
+  if (details.reason === 'install') openSetup();
+});
 
 /** Eklentinin Google'a giden isteklerini belge sayfasından gelmiş gibi gösterir (Origin/Referer). */
 async function syncHeaderRule(docId) {
@@ -59,6 +88,7 @@ async function lookup(input) {
     return { status: 'error', code: 'badurl', message: 'Bu geçerli bir web adresi değil (http/https).' };
   }
   const docId = await getDocId();
+  if (!docId) return NODOC;
   try { await syncHeaderRule(docId); } catch (e) { console.warn('[önbellek] başlık kuralı kurulamadı', e); }
   const tried = [];
   for (const link of candidates) {
@@ -150,7 +180,8 @@ async function lookupWithArchive(input) {
     const rec = await XArchive.get(hit.id);
     if (rec) {
       return XArchive.asResult(rec, {
-        googleNote: g.status === 'empty' ? 'Google\'da artık kayıt yok' : 'Google\'a şu an ulaşılamadı'
+        googleNote: g.status === 'empty' ? 'Google\'da artık kayıt yok'
+          : g.code === 'nodoc' ? 'Google sorgusu için kurulum gerekli' : 'Google\'a şu an ulaşılamadı'
       });
     }
   }
@@ -182,6 +213,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   let work = null;
   if (msg.type === 'lookup') work = lookupWithArchive(msg.url);
   else if (msg.type === 'download') work = download(msg.filename, msg.content);
+  else if (msg.type === 'checkDoc') work = checkDoc(msg.value);
+  else if (msg.type === 'openSetup') work = openSetup();
   else if (typeof msg.type === 'string' && msg.type.startsWith('archive')) work = archiveAction(msg);
   else if (msg.type === 'missing' && sender.tab) work = armRedirectGuard(sender.tab.id, msg.url).then(() => true);
   else if (msg.type === 'clear' && sender.tab) work = disarmRedirectGuard(sender.tab.id).then(() => true);

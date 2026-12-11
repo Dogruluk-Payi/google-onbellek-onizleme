@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kurulum · Google Önbellek Önizleme</title>
+  <style>
+    body{margin:0;font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:#f7f9f9;color:#0f1419}
+    main{max-width:640px;margin:0 auto;padding:32px 18px 48px}
+    h1{font-size:24px;margin:0 0 6px}
+    .lead{color:#536471;margin:0 0 24px}
+    section{background:#fff;border:1px solid #e1e8ed;border-radius:16px;padding:18px 20px;margin-bottom:14px}
+    h2{font-size:16px;margin:0 0 8px}
+    ol{margin:0;padding-left:22px}
+    li{margin:6px 0}
+    code{background:#eef1f3;border-radius:6px;padding:1px 6px;font-size:13px}
+    .row{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+    input{flex:1;min-width:240px;padding:10px 14px;border:1px solid #cfd9de;border-radius:999px;font:inherit;font-size:14px;background:#fff;color:inherit}
+    .btn{border:none;background:#1d9bf0;color:#fff;border-radius:999px;padding:10px 18px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-block}
+    .btn.ghost{background:transparent;color:#1d9bf0;border:1px solid #1d9bf0}
+    .btn:disabled{opacity:.6;cursor:default}
+    #status{margin-top:10px;font-size:14px;min-height:1.5em}
+    #status.ok{color:#0d7a3e}
+    #status.err{color:#b3261e}
+    .current{font-size:13px;color:#536471;margin-top:10px;word-break:break-all}
+    .note{font-size:13px;color:#536471}
+    footer{color:#8b98a5;font-size:11px;text-align:right;margin-top:18px}
+    @media (prefers-color-scheme: dark){
+      body{background:#000;color:#e7e9ea}
+      .lead,.current,.note{color:#8b98a5}
+      section{background:#15202b;border-color:#38444d}
+      code{background:#22303c}
+      input{background:#15202b;border-color:#38444d}
+      #status.ok{color:#7ee2a8}
+      #status.err{color:#f4877f}
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Google Önbellek Önizleme</h1>
+    <p class="lead">Eklentiyi kullanmadan önce tek bir ayar yapmanız gerekiyor. Bir dakikanızı alır.</p>
+
+    <section>
+      <h2>Neden bir Google Docs belgesi gerekiyor?</h2>
+      <p class="note" style="margin:0">Google, bağlantı önizlemelerini yalnızca bir Google Docs belgesi üzerinden okutuyor. Eklenti, sorgularını sizin seçtiğiniz bir belge üzerinden yapar. Belgeye hiçbir şey yazmaz, belgeyi değiştirmez. Belge boş olabilir; kimseyle paylaşmanız gerekmez. Belge kimliği yalnızca bu tarayıcıda saklanır.</p>
+    </section>
+
+    <section>
+      <h2>1. Bir belge oluşturun ya da seçin</h2>
+      <ol>
+        <li>Bu tarayıcıda Google hesabınıza giriş yapmış olun.</li>
+        <li>Yeni bir boş belge açın (aşağıdaki düğme) ya da erişiminiz olan herhangi bir belgeyi kullanın.</li>
+        <li>Belgenin adres çubuğundaki linki kopyalayın. Link <code>docs.google.com/document/d/…</code> ile başlar.</li>
+      </ol>
+      <div class="row">
+        <a class="btn ghost" href="https://docs.new" target="_blank" rel="noopener noreferrer">Yeni boş belge aç</a>
+      </div>
+    </section>
+
+    <section>
+      <h2>2. Linki buraya yapıştırın</h2>
+      <div class="row">
+        <input id="doc" type="text" placeholder="https://docs.google.com/document/d/…" autocomplete="off">
+        <button class="btn" id="save" type="button">Doğrula ve kaydet</button>
+      </div>
+      <div id="status" role="status"></div>
+      <div class="current" id="current"></div>
+    </section>
+
+    <section>
+      <h2>3. Kullanmaya başlayın</h2>
+      <p class="note" style="margin:0">X'te silinmiş bir gönderiye girdiğinizde eklenti Google önbelleğine kendiliğinden bakar. Başka sayfalar için araç çubuğundaki eklenti simgesine tıklayıp linki yapıştırın. Bu sayfaya daha sonra simgedeki <strong>Ayarlar</strong> bağlantısından dönebilirsiniz.</p>
+    </section>
+
+    <footer>bilgehnbilge tarafından oluşturuldu</footer>
+  </main>
+  <script src="shim.js"></script>
+  <script src="card.js"></script>
+  <script src="setup.js"></script>
+</body>
+</html>

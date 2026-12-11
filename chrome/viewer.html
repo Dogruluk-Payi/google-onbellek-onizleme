@@ -12,28 +12,29 @@
     body.popup main{padding:12px}
     header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 12px}
     h1{font-size:18px;margin:0}
-    #open-archive{color:#1d9bf0;font-size:13px;font-weight:600;text-decoration:none;white-space:nowrap}
+    nav{display:flex;gap:14px}
+    nav a{color:#1d9bf0;font-size:13px;font-weight:600;text-decoration:none;white-space:nowrap}
+    #setup-banner{background:#fff4e5;color:#5c3b00;border-radius:12px;padding:10px 12px;margin:0 0 14px;font-size:13px}
+    #setup-banner .btn{display:block;margin-top:8px;padding:6px 14px;font-size:13px}
     form{display:flex;gap:8px;margin-bottom:14px}
     input[type=url],input[type=text]{flex:1;min-width:0;padding:8px 12px;border:1px solid #cfd9de;border-radius:999px;font:inherit;background:#fff;color:inherit}
     .btn{border:none;background:#1d9bf0;color:#fff;border-radius:999px;padding:8px 16px;font:inherit;font-weight:700;cursor:pointer}
     .btn.ghost{background:transparent;color:#1d9bf0;border:1px solid #1d9bf0}
     #open-original{display:none;margin:0 0 12px;font-size:13px}
     #open-original a{color:#1d9bf0}
-    details{margin-top:18px;font-size:13px}
-    summary{cursor:pointer;color:#536471}
-    .settings{display:flex;gap:8px;margin-top:8px}
     .hint{color:#536471;font-size:12px;margin:6px 0 0}
-    #saved{color:#00875a;font-size:12px;margin-left:4px}
     @media (prefers-color-scheme: dark){
       body{background:#000;color:#e7e9ea}
+      #setup-banner{background:#3a2a0f;color:#ffd79a}
       input[type=url],input[type=text]{background:#15202b;border-color:#38444d}
-      summary,.hint{color:#8b98a5}
+      .hint{color:#8b98a5}
     }
   </style>
 </head>
 <body>
   <main>
-    <header><h1>Google Önbellek Önizleme</h1><a id="open-archive" href="archive.html" target="_blank">Yerel arşiv →</a></header>
+    <header><h1>Google Önbellek Önizleme</h1><nav><a id="open-archive" href="archive.html" target="_blank">Yerel arşiv</a><a id="open-setup" href="setup.html" target="_blank">Ayarlar</a></nav></header>
+    <div id="setup-banner" hidden><strong>Kurulum gerekli.</strong> Google önbelleğini sorgulayabilmek için erişebildiğiniz bir Google Docs belgesi seçmeniz gerekiyor. Bir dakikanızı alır. <button class="btn" id="banner-setup" type="button">Kurulumu aç</button></div>
     <form id="form">
       <input id="url" type="text" inputmode="url" placeholder="Herhangi bir sayfa ya da X gönderisi linki" required>
       <button class="btn" type="submit">Ara</button>
@@ -42,14 +43,6 @@
     <p id="open-original"></p>
     <div id="result"></div>
 
-    <details>
-      <summary>Ayarlar</summary>
-      <div class="settings">
-        <input id="doc" type="text" placeholder="Google Docs belge linki ya da ID'si">
-        <button class="btn ghost" id="save" type="button">Kaydet</button>
-      </div>
-      <p class="hint">Sorgu, bu belge üzerinden yapılır. Erişiminiz olan herhangi bir belge yeterli; linkin belgede olması gerekmez.<span id="saved"></span></p>
-    </details>
   </main>
   <script src="shim.js"></script>
   <script src="card.js"></script>

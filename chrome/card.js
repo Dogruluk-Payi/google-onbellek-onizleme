@@ -4,7 +4,13 @@ var XCache = (function () {
   'use strict';
 
   const X_EPOCH = 1288834974657n;
-  const DEFAULT_DOC_ID = '1MsQQiI0sDeWJ5rkZ_E5XYPVwZgT6bISnO5qVmPnqA3o';
+  /** Google Docs linkinden ya da doğrudan yapıştırılmış kimlikten belge kimliğini çıkarır; geçersizse ''. */
+  function extractDocId(value) {
+    const s = String(value || '').trim();
+    const m = s.match(/\/document\/(?:u\/\d+\/)?d\/([A-Za-z0-9_-]{20,})/);
+    if (m) return m[1];
+    return /^[A-Za-z0-9_-]{20,}$/.test(s) ? s : '';
+  }
   const HOST_RE = /^(?:www\.|mobile\.)?(?:x|twitter)\.com$/i;
   const PATH_RE = /^\/(?:(i\/web|i)|([A-Za-z0-9_]{1,15}))\/status(?:es)?\/(\d{1,20})(?:\/|$)/;
 
@@ -276,7 +282,12 @@ var XCache = (function () {
         det.appendChild(ul);
         card.appendChild(det);
       }
-      if (actions.onRetry) {
+      const needsSetup = state.result && state.result.code === 'nodoc';
+      if (needsSetup && actions.onSetup) {
+        const row = el(doc, 'div', 'xc-actions');
+        row.appendChild(button(doc, 'Kurulumu aç', actions.onSetup, 'xc-btn-primary'));
+        card.appendChild(row);
+      } else if (actions.onRetry) {
         const row = el(doc, 'div', 'xc-actions');
         row.appendChild(button(doc, 'Tekrar dene', actions.onRetry));
         card.appendChild(row);
@@ -415,7 +426,7 @@ var XCache = (function () {
     }`;
 
   const api = {
-    DEFAULT_DOC_ID, CSS, parseStatusUrl, normalizeInput, candidateUrls, cacheBusterUrl, snowflakeDate, formatTR,
+    extractDocId, CSS, parseStatusUrl, normalizeInput, candidateUrls, cacheBusterUrl, snowflakeDate, formatTR,
     parseLinkDetails, authorFromTitle, buildExport, buildArchiveExport, exportFilename, saveHandler, render
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

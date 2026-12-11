@@ -14,6 +14,7 @@ const blocked = params.get('blocked') === '1';
 function show(state) {
   XCache.render(resultBox, state, {
     onRetry: () => search(state.url),
+    onSetup: openSetup,
     onCopy: (text, btn) => navigator.clipboard.writeText(text).then(() => {
       btn.textContent = 'Kopyalandı ✓';
       setTimeout(() => { btn.textContent = 'Metni kopyala'; }, 1500);
@@ -44,18 +45,12 @@ $('form').addEventListener('submit', (e) => {
   if (value) search(value);
 });
 
-// Ayarlar: belge ID'si
-function extractDocId(v) {
-  const m = String(v).match(/\/document\/d\/([A-Za-z0-9_-]{20,})/);
-  return m ? m[1] : String(v).trim();
-}
-browser.storage.local.get({ docId: XCache.DEFAULT_DOC_ID }).then(({ docId }) => { $('doc').value = docId; });
-$('save').addEventListener('click', async () => {
-  const docId = extractDocId($('doc').value) || XCache.DEFAULT_DOC_ID;
-  await browser.storage.local.set({ docId });
-  $('doc').value = docId;
-  $('saved').textContent = ' Kaydedildi.';
-  setTimeout(() => { $('saved').textContent = ''; }, 2000);
+// Kurulum: belge seçilmemişse uyarı göster
+const openSetup = () => browser.runtime.sendMessage({ type: 'openSetup' }).then(() => { if (params.get('popup')) window.close(); });
+$('open-setup').addEventListener('click', (e) => { e.preventDefault(); openSetup(); });
+$('banner-setup').addEventListener('click', openSetup);
+browser.storage.local.get({ docId: '' }).then(({ docId }) => {
+  if (!XCache.extractDocId(docId)) $('setup-banner').hidden = false;
 });
 
 // Açılışta: ?url= verildiyse (yönlendirmeden gelindiyse) ya da açık sekme bir X gönderisiyse otomatik ara

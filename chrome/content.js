@@ -49,6 +49,7 @@
     XCache.render(ensurePanel(), state, {
       onClose: closePanel,
       onRetry: () => runLookup(p),
+      onSetup: () => browser.runtime.sendMessage({ type: 'openSetup' }),
       onCopy: (text, btn) => navigator.clipboard.writeText(text).then(() => {
         btn.textContent = 'Kopyalandı ✓';
         setTimeout(() => { btn.textContent = 'Metni kopyala'; }, 1500);
