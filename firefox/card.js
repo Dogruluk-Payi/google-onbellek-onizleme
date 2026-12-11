@@ -182,6 +182,17 @@ var XCache = (function () {
       out.arsive_kaydedilme_utc = result.savedAt;
       out.sha256 = result.sha256 || null;
       out.kucuk_resim_verisi = result.thumbnailData || null;
+      if (result.imported) {
+        out.ice_aktarma = {
+          dosya: result.imported.fileName,
+          bicim: IMPORT_FORMATS[result.imported.format] || result.imported.format,
+          ilk_arsivlenme_utc: result.imported.originalSavedAt || null,
+          ilk_sha256: result.imported.originalSha256 || null,
+          sorgu_zamani_yaklasik: !!result.imported.fetchedAtApprox
+        };
+        // Yeniden içe aktarılırken ilk arşivlenme bilgisi korunsun
+        out.arsive_kaydedilme_utc = result.imported.originalSavedAt || result.savedAt;
+      }
     }
     return out;
   }
@@ -190,8 +201,97 @@ var XCache = (function () {
   function buildArchiveExport(rec) {
     return buildExport({
       source: 'archive', queried: rec.queried, fetchedAt: rec.fetchedAt, live: rec.live, tried: rec.tried,
-      data: rec.data, raw: rec.raw, savedAt: rec.savedAt, sha256: rec.sha256, thumbnailData: rec.thumbnailData
+      data: rec.data, raw: rec.raw, savedAt: rec.savedAt, sha256: rec.sha256, thumbnailData: rec.thumbnailData,
+      imported: rec.imported || null
     });
+  }
+
+  // ---- İçe aktarma: dosyadan arşive eklenebilecek kayıtları çıkarır ----
+
+  const IMPORT_FORMATS = {
+    'eklenti': 'eklentinin dışa aktardığı kayıt',
+    'eklenti-toplu': 'eklentinin toplu arşiv dışa aktarımı',
+    'elle': 'elle hazırlanmış önizleme dosyası (ham Google yanıtı yok)',
+    'ham-yanit': 'ham Google linkdetails yanıtı'
+  };
+
+  function fromExtensionExport(o, format) {
+    if (!o || !o.sorgulanan_link || !o.onizleme) return null;
+    return {
+      format,
+      queried: o.sorgulanan_link,
+      fetchedAt: o.cekilme_zamani_utc || null,
+      raw: o.ham_yanit || null,
+      data: o.onizleme,
+      tried: Array.isArray(o.denenen_linkler) ? o.denenen_linkler : [],
+      live: (o.canlilik_testi && o.canlilik_testi.sonuc) || null,
+      thumbnailData: typeof o.kucuk_resim_verisi === 'string' && o.kucuk_resim_verisi.startsWith('data:image/') ? o.kucuk_resim_verisi : null,
+      originalSavedAt: o.arsive_kaydedilme_utc || null,
+      originalSha256: o.sha256 || null
+    };
+  }
+
+  /**
+   * Bir dosyanın içeriğini çözümler.
+   * Dönen değer: {items: [...], error?} — her öğe arşiv deposunun importRecord() biçiminde.
+   */
+  function parseImportFile(text, lastModified) {
+    const t = String(text || '').replace(/^﻿/, '');
+    // 1) Ham Google yanıtı: )]}' ile başlar
+    if (/^\s*\)\]\}'/.test(t)) {
+      const p = parseLinkDetails(t);
+      if (p.kind !== 'found') return { items: [], error: 'Ham yanıtta önizleme kaydı yok.' };
+      if (!p.data.target || !normalizeInput(p.data.target)) return { items: [], error: 'Ham yanıttan sorgulanan link çıkarılamadı.' };
+      return {
+        items: [{
+          format: 'ham-yanit', queried: p.data.target, raw: t, data: p.data, tried: [], live: null,
+          fetchedAt: lastModified ? new Date(lastModified).toISOString() : null, fetchedAtApprox: true
+        }]
+      };
+    }
+    let o;
+    try { o = JSON.parse(t); } catch (_) { return { items: [], error: 'Dosya JSON değil.' }; }
+    // 2) Eklentinin toplu dışa aktarımı
+    if (o && Array.isArray(o.kayitlar)) {
+      const items = o.kayitlar.map((k) => fromExtensionExport(k, 'eklenti-toplu')).filter(Boolean);
+      return items.length ? { items } : { items: [], error: 'Toplu dosyada okunabilir kayıt yok.' };
+    }
+    // 3) Eklentinin tek kayıt dışa aktarımı (ham yanıt içerir)
+    if (o && o.sorgulanan_link && o.onizleme && 'ham_yanit' in o) {
+      const it = fromExtensionExport(o, 'eklenti');
+      // Ham yanıt varsa önizleme alanlarını ondan yeniden üret (tutarlılık için)
+      if (o.ham_yanit) {
+        const p = parseLinkDetails(o.ham_yanit);
+        if (p.kind === 'found') it.data = p.data;
+      }
+      return { items: [it] };
+    }
+    // 4) Elle hazırlanmış dosya (Türkçe alan adlarıyla önizleme)
+    if (o && o.sorgulanan_link && o.onizleme && ('baslik' in o.onizleme || 'aciklama_metni' in o.onizleme)) {
+      const z = o.onizleme;
+      const size = z.orijinal_gorsel_boyutu || {};
+      return {
+        items: [{
+          format: 'elle',
+          queried: o.sorgulanan_link,
+          fetchedAt: o.cekilme_zamani_utc || null,
+          raw: null,
+          data: {
+            title: z.baslik || '',
+            thumbnail: z.kucuk_resim_google_kopyasi || null,
+            description: z.aciklama_metni || '',
+            originalWidth: typeof size.genislik === 'number' ? size.genislik : null,
+            originalHeight: typeof size.yukseklik === 'number' ? size.yukseklik : null,
+            favicon: z.site_simgesi || null,
+            target: z.google_yonlendirme_hedefi || null,
+            xPreviewImage: z.x_onizleme_gorseli || null
+          },
+          tried: [],
+          live: null
+        }]
+      };
+    }
+    return { items: [], error: 'Dosya biçimi tanınmadı.' };
   }
 
   /** "Arşive kaydet" düğmesinin davranışı: arka plana gönderir, düğmenin yazısını günceller. */
@@ -296,8 +396,9 @@ var XCache = (function () {
       const r = state.result;
       const d = r.data;
       if (fromArchive) {
+        const how = r.imported ? ' tarihinde dosyadan içe aktarıldı' : ' tarihinde kaydedildi';
         card.appendChild(el(doc, 'div', 'xc-note xc-archive',
-          'Kaynak: yerel arşiv · ' + formatTR(new Date(r.savedAt)) + ' tarihinde kaydedildi' +
+          'Kaynak: yerel arşiv · ' + formatTR(new Date(r.savedAt)) + how +
           (r.googleNote ? '. ' + r.googleNote + '.' : '.')));
       } else if (r.live && LIVE_TEXT[r.live]) {
         card.appendChild(el(doc, 'div', 'xc-note xc-live-' + r.live, LIVE_TEXT[r.live]));
@@ -344,9 +445,17 @@ var XCache = (function () {
       };
       addRow('Gönderi zamanı (ID)', date ? formatTR(date) : null);
       addRow('Önbellek kaydı', r.queried, r.queried);
-      addRow(fromArchive ? 'Google sorgu zamanı' : 'Sorgulama zamanı', formatTR(new Date(r.fetchedAt)));
+      if (r.fetchedAt) {
+        addRow(fromArchive ? 'Google sorgu zamanı' : 'Sorgulama zamanı',
+          formatTR(new Date(r.fetchedAt)) + (r.imported && r.imported.fetchedAtApprox ? ' (yaklaşık, dosya tarihi)' : ''));
+      }
       if (fromArchive) {
-        addRow('Arşive kaydedilme', formatTR(new Date(r.savedAt)));
+        if (r.imported) {
+          addRow('İçe aktarılan dosya', r.imported.fileName + ' · ' + (IMPORT_FORMATS[r.imported.format] || r.imported.format));
+          if (r.imported.originalSavedAt) addRow('İlk arşivlenme', formatTR(new Date(r.imported.originalSavedAt)));
+          if (!r.raw) addRow('Ham Google yanıtı', 'Yok; kayıt elle hazırlanmış dosyadan alındı');
+        }
+        addRow(r.imported ? 'Arşive eklenme' : 'Arşive kaydedilme', formatTR(new Date(r.savedAt)));
         if (r.live && LIVE_SHORT[r.live]) addRow('Kaydedilirken', LIVE_SHORT[r.live]);
         addRow('Parmak izi (SHA-256)', r.sha256);
       } else if (r.archivedAt) {
@@ -427,7 +536,8 @@ var XCache = (function () {
 
   const api = {
     extractDocId, CSS, parseStatusUrl, normalizeInput, candidateUrls, cacheBusterUrl, snowflakeDate, formatTR,
-    parseLinkDetails, authorFromTitle, buildExport, buildArchiveExport, exportFilename, saveHandler, render
+    parseLinkDetails, authorFromTitle, buildExport, buildArchiveExport, exportFilename, saveHandler, render,
+    parseImportFile, IMPORT_FORMATS
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   return api;

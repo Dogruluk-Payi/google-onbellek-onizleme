@@ -13,6 +13,7 @@ Silinen ya da değiştirilen web sayfalarının ve **X (Twitter)** gönderilerin
 - **Gönderi zamanı:** X gönderilerinde, ID'nin içindeki Snowflake zaman damgasından gönderi zamanı hesaplanır.
 - **Yerel arşiv:** Kullanıcı isterse karttaki **Arşive kaydet** düğmesiyle kaydı tarayıcıda saklar. Saklanan kayıtta metin, Google'ın ham yanıtı, küçük resmin kendisi ve bir SHA-256 parmak izi bulunur. Google'da kayıt kalmadığında ya da Google'a ulaşılamadığında arşivdeki kopya **"Kaynak: yerel arşiv"** etiketiyle gösterilir.
 - **Dışa aktarma:** Metni kopyalama, tek bir kaydı ya da tüm arşivi JSON olarak indirme.
+- **İçe aktarma:** Daha önce dışa aktarılmış kayıtlar, ham Google `linkdetails` yanıtları ve elle hazırlanmış önizleme JSON'ları arşive geri yüklenebilir.
 
 ## Kurulum
 
@@ -63,6 +64,8 @@ Sayfa silindikten sonra da Google önbelleği yenileyene kadar bu kayıt durur. 
 **Canlılık testi:** Kayıt bulunduğunda link, önbellekte olamayacak bir parametreyle (`?_xc=<rastgele>`) bir kez daha sorgulanır. Google sayfayı o an çekebiliyorsa sayfa yayındadır; çekemiyorsa gösterilen kayıt önbellekten gelmektedir.
 
 **Yerel arşiv:** Kayıtlar tarayıcının eklenti deposunda (`storage.local`) tutulur ve araç çubuğu penceresindeki **Yerel arşiv** bağlantısından açılan sayfada listelenir; buradan aranabilir, görüntülenebilir, silinebilir ve topluca dışa aktarılabilir. Aynı içerik ikinci kez kaydedilmez. Bir link sorgulandığında önce Google'a bakılır; Google'da kayıt yoksa ya da Google'a ulaşılamazsa arşivdeki en yeni kayıt gösterilir. X gönderileri arşivde gönderi ID'siyle eşleşir, diğer sayfalar adres varyantlarıyla. Parmak izi; sorgulanan adres, Google'ın ham yanıtı, sorgu zamanı ve küçük resim verisinden hesaplanır ve kaydın sonradan değiştirilmediğini doğrulamaya yarar.
+
+**İçe aktarma:** Arşiv sayfasındaki **İçe aktar** düğmesi şu dosyaları tanır: eklentinin tek kayıt ya da toplu dışa aktarımları, `linkdetails` uç noktasının ham yanıtı (`)]}'` ile başlayan dosya) ve Türkçe alan adlarıyla (`sorgulanan_link`, `onizleme.baslik`, `onizleme.aciklama_metni` …) hazırlanmış önizleme dosyaları. İçe aktarılan kayıtlar listede ve kartta "içe aktarıldı" olarak işaretlenir; dosya adı, biçimi ve varsa ilk arşivlenme zamanı saklanır. Ham yanıt dosyalarında Google sorgu zamanı bilinmediği için dosyanın değiştirilme tarihi "yaklaşık" olarak kullanılır. Aynı içerik ikinci kez eklenmez.
 
 **Gönderi zamanı:** X gönderi ID'si bir Snowflake'tir: `(id >> 22) + 1288834974657` gönderinin oluşturulduğu Unix milisaniyesini verir.
 

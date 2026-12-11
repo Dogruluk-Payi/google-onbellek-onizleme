@@ -25,6 +25,8 @@
     .item-actions{display:flex;gap:6px;flex-shrink:0}
     .detail{margin-top:12px}
     .empty{color:#536471;text-align:center;padding:40px 0}
+    .import-status{background:#eef0ff;color:#2d3a8c;border-radius:12px;padding:10px 12px;margin:-4px 0 14px;font-size:13px;white-space:pre-line}
+    .tag{display:inline-block;background:#eef0ff;color:#2d3a8c;border-radius:999px;font-size:11px;font-weight:700;padding:1px 8px;margin-left:6px;vertical-align:1px}
     footer{color:#8b98a5;font-size:11px;text-align:right;margin-top:20px}
     @media (prefers-color-scheme: dark){
       body{background:#000;color:#e7e9ea}
@@ -33,6 +35,7 @@
       .item-desc{color:#c9d1d9}
       .bar input,.btn{background:#15202b;color:#e7e9ea;border-color:#38444d}
       .btn:hover{background:#1e2732}
+      .import-status,.tag{background:#1e2150;color:#c3c8ff}
     }
   </style>
 </head>
@@ -42,8 +45,11 @@
     <p class="sub" id="summary">Yükleniyor…</p>
     <div class="bar">
       <input id="q" type="search" placeholder="Arşivde ara (metin, başlık ya da adres)">
+      <button class="btn" id="import" type="button">İçe aktar</button>
       <button class="btn" id="export" type="button">Tümünü dışa aktar (JSON)</button>
+      <input id="import-file" type="file" multiple hidden>
     </div>
+    <div id="import-status" class="import-status" role="status" hidden></div>
     <div id="list"></div>
     <footer>Kayıtlar yalnızca bu tarayıcıda saklanır; eklentiyi kaldırmadan önce dışa aktarın. · bilgehnbilge tarafından oluşturuldu</footer>
   </main>

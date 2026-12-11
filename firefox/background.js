@@ -131,6 +131,13 @@ async function archiveAction(msg) {
         return rec ? { ok: true, result: XArchive.asResult(rec) } : { ok: false, error: 'Kayıt bulunamadı.' };
       }
       case 'archiveDelete': return await XArchive.remove(msg.id);
+      case 'archiveImport': {
+        const results = [];
+        for (const item of (msg.items || [])) {
+          try { results.push(await XArchive.importRecord(item, msg.fileName)); } catch (e) { results.push({ ok: false, error: String(e.message || e) }); }
+        }
+        return { ok: true, results };
+      }
       case 'archiveExport': return { ok: true, records: await XArchive.exportAll() };
       default: return { ok: false, error: 'Bilinmeyen işlem.' };
     }

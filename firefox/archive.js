@@ -81,7 +81,9 @@ function renderList() {
     const main = el('div', 'item-main');
     const p = XCache.parseStatusUrl(it.queried);
     const author = p && XCache.authorFromTitle(it.title);
-    main.appendChild(el('div', 'item-title', author ? `${author} @${p.user || ''}` : (it.title || it.queried)));
+    const titleEl = el('div', 'item-title', author ? `${author} @${p.user || ''}` : (it.title || it.queried));
+    if (it.imported) titleEl.appendChild(el('span', 'tag', 'içe aktarıldı'));
+    main.appendChild(titleEl);
     if (it.description) main.appendChild(el('div', 'item-desc', it.description));
     const meta = el('div', 'item-meta');
     const a = el('a', null, it.queried);
@@ -128,6 +130,33 @@ $('export').addEventListener('click', async () => {
     kayit_sayisi: res.records.length,
     kayitlar: res.records.map(XCache.buildArchiveExport)
   });
+});
+
+// İçe aktarma: eklentinin dışa aktardığı JSON'lar, elle hazırlanmış önizleme JSON'u ya da ham linkdetails yanıtı
+$('import').addEventListener('click', () => $('import-file').click());
+$('import-file').addEventListener('change', async (e) => {
+  const files = Array.from(e.target.files || []);
+  e.target.value = '';
+  if (!files.length) return;
+  const box = $('import-status');
+  box.hidden = false;
+  box.textContent = 'İçe aktarılıyor…';
+  const lines = [];
+  let added = 0, dup = 0, failed = 0;
+  for (const f of files) {
+    if (f.size > 20 * 1048576) { failed++; lines.push(`${f.name}: dosya çok büyük.`); continue; }
+    const parsed = XCache.parseImportFile(await f.text(), f.lastModified);
+    if (!parsed.items.length) { failed++; lines.push(`${f.name}: ${parsed.error || 'okunamadı'}`); continue; }
+    const res = await send({ type: 'archiveImport', items: parsed.items, fileName: f.name });
+    if (!res || !res.ok) { failed++; lines.push(`${f.name}: ${(res && res.error) || 'kaydedilemedi'}`); continue; }
+    for (const r of res.results) {
+      if (!r.ok) { failed++; lines.push(`${f.name}: ${r.error}`); } else if (r.duplicate) dup++; else added++;
+    }
+  }
+  const head = [`${added} kayıt eklendi`, dup ? `${dup} kayıt zaten arşivdeydi` : '', failed ? `${failed} sorun` : '']
+    .filter(Boolean).join(' · ');
+  box.textContent = head + (lines.length ? '\n' + lines.join('\n') : '');
+  await load();
 });
 
 load();

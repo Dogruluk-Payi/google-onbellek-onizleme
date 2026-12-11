@@ -14,6 +14,16 @@ var XArchive = (function () {
     return XCache.candidateUrls(url);
   }
 
+  /** Alan sırasından bağımsız JSON (depo, nesne alanlarının sırasını değiştirebiliyor). */
+  function stableStringify(v) {
+    if (Array.isArray(v)) return '[' + v.map(stableStringify).join(',') + ']';
+    if (v && typeof v === 'object') {
+      return '{' + Object.keys(v).sort().filter((k) => v[k] !== undefined)
+        .map((k) => JSON.stringify(k) + ':' + stableStringify(v[k])).join(',') + '}';
+    }
+    return JSON.stringify(v === undefined ? null : v);
+  }
+
   async function sha256Hex(text) {
     const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
     return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -83,6 +93,46 @@ var XArchive = (function () {
     return { ok: true, id, savedAt, sha256 };
   }
 
+  /** Dosyadan çözümlenmiş bir kaydı arşive ekler (card.js parseImportFile çıktısı). */
+  async function importRecord(item, fileName) {
+    if (!item || !item.queried || !item.data) throw new Error('Kayıt eksik.');
+    const contentKey = await sha256Hex(item.queried + '\n' + (item.raw || stableStringify(item.data)));
+    const idx = await getIndex();
+    const dup = Object.entries(idx).find(([, m]) => m.contentKey === contentKey);
+    if (dup) return { ok: true, duplicate: true, id: dup[0], savedAt: dup[1].savedAt };
+
+    const thumbnailData = item.thumbnailData || await fetchThumbnail(item.data.thumbnail);
+    const savedAt = new Date().toISOString();
+    const sha256 = await sha256Hex(stableStringify({
+      queried: item.queried, fetchedAt: item.fetchedAt || null, raw: item.raw || null,
+      data: item.raw ? undefined : item.data, thumbnailData
+    }));
+    const id = savedAt.replace(/\D/g, '').slice(0, 14) + '-' + sha256.slice(0, 8);
+    const rec = {
+      id, savedAt, sha256, contentKey, input: item.queried,
+      queried: item.queried, fetchedAt: item.fetchedAt || null, raw: item.raw || null,
+      data: item.data, tried: item.tried || [], live: item.live || null, thumbnailData,
+      imported: {
+        at: savedAt, fileName: String(fileName || 'dosya').slice(0, 200), format: item.format,
+        originalSavedAt: item.originalSavedAt || null, originalSha256: item.originalSha256 || null,
+        fetchedAtApprox: !!item.fetchedAtApprox
+      }
+    };
+    idx[id] = {
+      keys: keysFor(item.queried),
+      savedAt,
+      queried: item.queried,
+      title: item.data.title || '',
+      description: (item.data.description || '').slice(0, 280),
+      contentKey,
+      hasThumbnail: !!thumbnailData,
+      imported: true,
+      size: JSON.stringify(rec).length
+    };
+    await browser.storage.local.set({ [REC + id]: rec, [IDX]: idx });
+    return { ok: true, id, savedAt, sha256 };
+  }
+
   /** Link için arşivdeki en yeni kaydın kimliğini bulur. */
   async function findLatest(url) {
     const keys = new Set(keysFor(url));
@@ -128,9 +178,9 @@ var XArchive = (function () {
       status: 'found', source: 'archive', archiveId: rec.id,
       queried: rec.queried, tried: rec.tried, data: rec.data, raw: rec.raw,
       fetchedAt: rec.fetchedAt, live: rec.live, savedAt: rec.savedAt,
-      sha256: rec.sha256, thumbnailData: rec.thumbnailData
+      sha256: rec.sha256, thumbnailData: rec.thumbnailData, imported: rec.imported || null
     }, extra || {});
   }
 
-  return { keysFor, sha256Hex, save, findLatest, get, list, remove, exportAll, asResult };
+  return { keysFor, sha256Hex, stableStringify, save, importRecord, findLatest, get, list, remove, exportAll, asResult };
 })();
