@@ -16,14 +16,18 @@ Silinen ya da değiştirilen web sayfalarının ve **X (Twitter)** gönderilerin
 
 ## Kurulum
 
+Hazır paketler [Releases](../../releases/latest) sayfasında.
+
 ### Chrome / Edge / Brave
-1. Depoyu indirin (**Code → Download ZIP**) ve bir klasöre çıkarın.
+1. `google-onbellek-onizleme-chrome-<sürüm>.zip` dosyasını indirip bir klasöre çıkarın.
 2. `chrome://extensions` sayfasını açın, sağ üstten **Geliştirici modu**nu açın.
-3. **Paketlenmemiş öğe yükle** deyip `chrome/` klasörünü seçin.
+3. **Paketlenmemiş öğe yükle** deyip çıkardığınız klasörü (içinde `manifest.json` olan) seçin.
 
 ### Firefox (142+)
-- **Geçici:** `about:debugging#/runtime/this-firefox` → **Geçici Eklenti Yükle** → `firefox/manifest.json`. Firefox kapanınca eklenti kaldırılır.
-- **Kalıcı:** `firefox/` klasörünü [addons.mozilla.org](https://addons.mozilla.org/developers/) üzerinden "unlisted" (On your own) olarak imzalatın ve çıkan `.xpi` dosyasını kurun.
+- **Geçici:** `google-onbellek-onizleme-firefox-<sürüm>.zip` dosyasını çıkarın; `about:debugging#/runtime/this-firefox` → **Geçici Eklenti Yükle** → `manifest.json`. Firefox kapanınca eklenti kaldırılır.
+- **Kalıcı:** Firefox zip'ini [addons.mozilla.org](https://addons.mozilla.org/developers/) üzerinden "unlisted" (On your own) olarak imzalatın ve çıkan `.xpi` dosyasını kurun.
+
+Kaynak koddan kurmak için depodaki `chrome/` ya da `firefox/` klasörünü aynı şekilde yükleyebilirsiniz.
 
 **Gereksinim:** Tarayıcıda bir Google hesabıyla giriş yapılmış olmalı.
 
